@@ -1,0 +1,129 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: devices
+    // Document ID: {serialNumber}
+    // Fields:
+    //   - serialNumber: string (required)
+    //   - model: string (required)
+    //   - manufactureDate: string (format: date)
+    //   - assemblyLine: string
+    //   - totalHealthScore: number
+    //   - firmwareVersion: string
+    //   - tuningProfile: string
+    //   - ownerUid: string (required, immutable)
+    //
+    // Collection: devices/{deviceId}/components
+    // Document ID: {componentId}
+    // Fields:
+    //   - id: string (required)
+    //   - name: string (required)
+    //   - type: string (required, enum)
+    //   - batchId: string
+    //   - origin: string
+    //   - supplier: string
+    //   - manufactureDate: string
+    //   - healthScore: number
+    //   - failureRateInBatch: number
+    //   - batchFailureRate: number
+    //
+    // Collection: insights
+    // Document ID: {insightId}
+    // Fields:
+    //   - deviceId: string (required)
+    //   - probability: number (required)
+    //   - criticalComponent: string
+    //   - timeToFailure: string
+    //   - recommendedAction: string
+    //   - firmwareAdjustment: string
+    //   - timestamp: timestamp
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "moses.mwale26@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function uidUnchanged() {
+      return !('ownerUid' in request.resource.data) ||
+        request.resource.data.ownerUid == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidDevice(data) {
+      return hasRequiredFields(['serialNumber', 'model', 'ownerUid']) &&
+             data.serialNumber is string && data.serialNumber.size() > 0 && data.serialNumber.size() < 100 &&
+             data.model is string && data.model.size() > 0 && data.model.size() < 100 &&
+             data.ownerUid is string;
+    }
+
+    function isValidComponent(data) {
+      return hasRequiredFields(['id', 'name', 'type']) &&
+             data.id is string && data.name is string &&
+             data.type in ['SoC', 'Battery', 'Display', 'Camera', 'Memory', 'Sensor'];
+    }
+
+    function isValidInsight(data) {
+      return hasRequiredFields(['deviceId', 'probability']) &&
+             data.deviceId is string &&
+             data.probability is number;
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /devices/{deviceId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidDevice(request.resource.data) && (request.resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow update: if isAuthenticated() && isValidDevice(request.resource.data) && (resource.data.ownerUid == request.auth.uid || isAdmin()) && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if isAdmin();
+
+      match /components/{componentId} {
+        allow read: if isAuthenticated();
+        allow write: if isAuthenticated() && (get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerUid == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /insights/{insightId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidInsight(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId);
+    }
+  }
+}

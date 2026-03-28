@@ -1,0 +1,67 @@
+{
+  "entities": {
+    "DeviceGenome": {
+      "title": "Device Genome",
+      "description": "The complete digital signature of a manufactured phone.",
+      "type": "object",
+      "properties": {
+        "serialNumber": { "type": "string", "description": "Unique hardware identifier" },
+        "model": { "type": "string", "description": "Phone model name" },
+        "manufactureDate": { "type": "string", "format": "date" },
+        "assemblyLine": { "type": "string" },
+        "totalHealthScore": { "type": "number" },
+        "firmwareVersion": { "type": "string" },
+        "tuningProfile": { "type": "string" },
+        "ownerUid": { "type": "string", "description": "UID of the user who registered the device" }
+      },
+      "required": ["serialNumber", "model", "ownerUid"]
+    },
+    "Component": {
+      "title": "Component",
+      "description": "A specific hardware component within a device.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["SoC", "Battery", "Display", "Camera", "Memory", "Sensor"] },
+        "batchId": { "type": "string" },
+        "origin": { "type": "string" },
+        "supplier": { "type": "string" },
+        "manufactureDate": { "type": "string" },
+        "healthScore": { "type": "number" },
+        "failureRateInBatch": { "type": "number" },
+        "batchFailureRate": { "type": "number" }
+      },
+      "required": ["id", "name", "type"]
+    },
+    "PredictionInsight": {
+      "title": "Prediction Insight",
+      "description": "AI-generated failure prediction and tuning recommendations.",
+      "type": "object",
+      "properties": {
+        "deviceId": { "type": "string" },
+        "probability": { "type": "number" },
+        "criticalComponent": { "type": "string" },
+        "timeToFailure": { "type": "string" },
+        "recommendedAction": { "type": "string" },
+        "firmwareAdjustment": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deviceId", "probability"]
+    }
+  },
+  "firestore": {
+    "/devices/{deviceId}": {
+      "schema": "DeviceGenome",
+      "description": "Registry of all manufactured devices."
+    },
+    "/devices/{deviceId}/components/{componentId}": {
+      "schema": "Component",
+      "description": "Components associated with a specific device."
+    },
+    "/insights/{insightId}": {
+      "schema": "PredictionInsight",
+      "description": "AI analysis results for devices."
+    }
+  }
+}
